@@ -44,6 +44,6 @@ test('Outlook on the web のリンク', () => {
 });
 
 test('ファイル名', () => {
-  assert.equal(icsFileName([allday]), '2026-12-31_出張.ics');
-  assert.equal(icsFileName([timed, allday]), '予定_2件.ics');
+  assert.equal(icsFileName([allday]), 'yotei_2026-12-31.ics');
+  assert.equal(icsFileName([timed, allday]), 'yotei_2ken.ics');
 });

@@ -305,6 +305,41 @@ describe('補助関数', () => {
     assert.equal(cleanOcrText('日 時 令 和 8 年 1 2 月 3 日 ( 木 ) 1 3 : 3 0 〜 1 5 : 0 0'), '日時令和8年12月3日(木)13:30〜15:00');
     assert.equal(cleanOcrText('場所  本庁舎 3階'), '場所本庁舎3階');
   });
+  test('OCRの読み違い（念和→令和、へ→〜）を直す', () => {
+    assert.equal(cleanOcrText('1日時念和8年12月3日(木)13:30へ15:00'), '1日時令和8年12月3日(木)13:30〜15:00');
+    assert.equal(cleanOcrText('今和8年11月20日'), '令和8年11月20日');
+  });
+  test('OCRで空白が消えた通知文（実際の認識結果）', () => {
+    const ocr = `念和8年11月20日
+
+各課長様
+
+総務課長
+
+念和8年度第2回安全衛生委員会の開催について(通知)
+このことについて、下記のとおり開催しますので、ご出席くださいますようお願いし:
+記
+
+1日時念和8年12月3日(木)13:30へ15:00
+
+2場所本庁舎3階第1会議室
+
+3議題
+
+(1)職場巡視の結果について
+
+(2)ストレスチェックの実施について
+
+4その他`;
+    const r = all(cleanOcrText(ocr));
+    assert.equal(r.length, 1);
+    assert.equal(r[0].date, '2026-12-03');
+    assert.equal(r[0].start, '13:30');
+    assert.equal(r[0].end, '15:00');
+    assert.equal(r[0].title, '令和8年度第2回安全衛生委員会');
+    assert.equal(r[0].location, '本庁舎3階第1会議室');
+    assert.equal(r[0].notes, '(1)職場巡視の結果について\n(2)ストレスチェックの実施について');
+  });
   test('OCR結果からも抽出できる', () => {
     const text = cleanOcrText('1 日 時 令 和 8 年 1 2 月 3 日 ( 木 ) 1 3 : 3 0 〜 1 5 : 0 0\n2 場 所 第 1 会 議 室');
     const c = one(text);

@@ -45,6 +45,13 @@ export function normalize(text) {
   return s;
 }
 
+// OCRでよくある読み違い：「令和」→「念和」「今和」、「〜」→「へ」
+function fixOcrMisreads(line) {
+  return line
+    .replace(/[念今合含冷令]\s*[和利私](?=\s*(?:\d{1,2}|元)\s*年)/g, '令和')
+    .replace(/(?<=[\d時分])\s*[へヘ]\s*(?=(?:午前|午後)?\s*\d)/g, '〜');
+}
+
 /** OCR結果の整形：1文字ずつ空いた行を詰め、日本語の間の空白を取り除く */
 export function cleanOcrText(text) {
   const lines = String(text ?? '').normalize('NFKC').replace(/\r\n?/g, '\n').split('\n');
@@ -53,10 +60,10 @@ export function cleanOcrText(text) {
     const singles = (line.match(/(?<=\S) (?=\S)/g) || []).length;
     if (chars > 3 && singles / chars > 0.3) {
       // 「令 和 8 年 1 2 月」のような行。1個の空白は詰め、2個以上は1個にする
-      return line.replace(/(?<=\S) (?=\S)/g, '').replace(/\s{2,}/g, ' ').trim();
+      return fixOcrMisreads(line.replace(/(?<=\S) (?=\S)/g, '').replace(/\s{2,}/g, ' ').trim());
     }
     const J = '[^\\x00-\\x7F]';
-    return line
+    return fixOcrMisreads(line)
       .replace(new RegExp(`(?<=${J}) +(?=${J})`, 'g'), '')
       .replace(new RegExp(`(?<=${J}) +(?=\\d)`, 'g'), '')
       .replace(new RegExp(`(?<=\\d) +(?=${J})`, 'g'), '')
@@ -367,6 +374,15 @@ const LABEL_RE = new RegExp(
   `^\\s*${NUM_PREFIX}\\s*(${LABEL_LIST.map((l) => labelPattern(l.w)).join('|')})\\s*[】\\]>]?\\s*(?:[:]\\s*|\\s+|$)(.*)$`,
 );
 
+// OCRで空白が消えた「2場所本庁舎3階」のような行：番号付きなら区切りなしでも見出しとみなす
+const LABEL_GLUED_RE = new RegExp(
+  `^\\s*\\(?\\d{1,2}[).、]?\\s*(${LABEL_LIST.filter((l) => l.w.length >= 2).map((l) => labelPattern(l.w)).join('|')})\\s*[】\\]>]?\\s*:?\\s*(.*)$`,
+);
+
+function matchLabel(line) {
+  return LABEL_RE.exec(line) || LABEL_GLUED_RE.exec(line);
+}
+
 function labelType(word) {
   const w = word.replace(/\s/g, '');
   const hit = LABEL_LIST.find((l) => l.w === w);
@@ -376,7 +392,7 @@ function labelType(word) {
 function parseLabels(lines) {
   const out = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = LABEL_RE.exec(lines[i]);
+    const m = matchLabel(lines[i]);
     if (!m) continue;
     const type = labelType(m[1]);
     // 「件」だけは「件名」の略として「件:」の形のときだけ
@@ -387,7 +403,7 @@ function parseLabels(lines) {
 }
 
 function isLabelLine(line) {
-  return LABEL_RE.test(line);
+  return !!matchLabel(line);
 }
 
 function collectAgenda(lines, label) {
@@ -395,7 +411,13 @@ function collectAgenda(lines, label) {
   if (label.value) parts.push(label.value);
   for (let i = label.line + 1; i < lines.length && parts.length < 12; i++) {
     const l = lines[i].trim();
-    if (!l) { if (parts.length) break; continue; }
+    if (!l) {
+      if (!parts.length) continue;
+      // 空行のあとも「(2)」「・」で始まる箇条書きが続くなら議題の続き（OCR結果は空行が多い）
+      const next = lines.slice(i + 1).find((x) => x.trim());
+      if (next && /^\s*(?:\(\d{1,2}\)|\d{1,2}\)|[・●○◦-])/.test(next)) continue;
+      break;
+    }
     if (isLabelLine(lines[i])) break;
     if (/^\d{1,2}\s*[.、]?\s*[^\d\s().、:]/.test(l) && !/^\d{1,2}\s*[).]/.test(l)) break; // 次の大項目「4 その他」
     if (/^(以上|記)$/.test(l)) break;

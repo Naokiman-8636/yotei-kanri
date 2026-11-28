@@ -1,0 +1,21 @@
+{
+  "name": "予定の仮置き（Outlook登録用）",
+  "short_name": "予定の仮置き",
+  "description": "予定を数秒で仮置きして、あとでまとめてOutlookに登録する",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f9",
+  "theme_color": "#1c5fb0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "未登録リスト", "url": "./?view=list" }
+  ]
+}

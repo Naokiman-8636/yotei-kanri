@@ -78,12 +78,9 @@ export function buildIcs(events, now = new Date()) {
 }
 
 export function icsFileName(events) {
-  if (events.length === 1) {
-    const e = events[0];
-    const safe = (e.title || '予定').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
-    return `${e.date}_${safe}.ics`;
-  }
-  return `予定_${events.length}件.ics`;
+  // ファイル名は半角英数にする（全角だと一部のブラウザで「download」という名前になるため）
+  if (events.length === 1) return `yotei_${events[0].date}.ics`;
+  return `yotei_${events.length}ken.ics`;
 }
 
 /** Outlook on the web（Microsoft 365）の予定作成画面を入力済みで開くURL */
