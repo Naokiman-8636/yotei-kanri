@@ -1,0 +1,11 @@
+{
+  "name": "yotei-kanri",
+  "version": "1.0.0",
+  "private": true,
+  "description": "予定を数秒で仮置きして、あとでまとめてOutlookに登録するPWA",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "python3 -m http.server 8080"
+  }
+}

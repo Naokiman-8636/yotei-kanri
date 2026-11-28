@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>予定の仮置き</title>
+  <meta name="description" content="予定を数秒で仮置きして、あとでまとめてOutlookに登録するアプリ">
+  <meta name="theme-color" content="#1c5fb0">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="予定の仮置き">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button type="button" class="count" id="pendingCount" data-go="list" aria-live="polite">
+      <span class="count-main">未登録 <b id="pendingNum">0</b>件</span>
+      <span class="count-overdue" id="overdueBadge" hidden>期限切れ <b id="overdueNum">0</b>件</span>
+    </button>
+  </header>
+
+  <main>
+    <!-- 入力 -->
+    <section class="view" id="view-input" data-view="input">
+      <div class="seg" role="tablist" aria-label="入力のしかた">
+        <button type="button" role="tab" data-mode="quick" aria-selected="true">一言</button>
+        <button type="button" role="tab" data-mode="paste" aria-selected="false">貼り付け</button>
+        <button type="button" role="tab" data-mode="ocr" aria-selected="false">写真・PDF</button>
+      </div>
+
+      <div class="mode" data-mode-panel="quick">
+        <label class="sr-only" for="quickInput">予定を一言で</label>
+        <input id="quickInput" class="big-input" type="text" autocomplete="off" enterkeyhint="done"
+               placeholder="例：明日15時 課内会議 第2会議室">
+        <p class="hint">キーボードのマイクで話してもOK。日付・時刻・場所を自動で読み取ります。</p>
+        <div id="quickPreview" class="candidates"></div>
+        <button type="button" class="btn primary wide" id="quickSave" disabled>仮置きする</button>
+      </div>
+
+      <div class="mode" data-mode-panel="paste" hidden>
+        <label class="sr-only" for="pasteInput">メールや文書の本文</label>
+        <textarea id="pasteInput" class="big-textarea" rows="7"
+                  placeholder="会議案内メールや通知文の本文をここに貼り付け"></textarea>
+        <p class="hint" id="pasteHint">日程が複数あれば、すべて候補として出します。</p>
+        <button type="button" class="btn primary wide" id="pasteParse">読み取る</button>
+        <div id="pasteResult" class="candidates"></div>
+        <button type="button" class="btn primary wide" id="pasteSave" hidden>選んだ予定を仮置きする</button>
+      </div>
+
+      <div class="mode" data-mode-panel="ocr" hidden>
+        <label class="btn primary wide file-btn">
+          <input type="file" id="ocrCamera" accept="image/*" capture="environment">
+          📷 写真を撮る
+        </label>
+        <label class="btn wide file-btn">
+          <input type="file" id="ocrFile" accept="image/*,application/pdf,.pdf">
+          🗂 画像・PDFを選ぶ
+        </label>
+        <p class="hint">文字の読み取りはこの端末の中だけで行います。初回だけ日本語データ（十数MB）を取得します。</p>
+        <div id="ocrProgress" class="progress" hidden>
+          <div class="progress-label" id="ocrProgressLabel">準備中</div>
+          <div class="progress-bar"><div id="ocrProgressBar"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 未登録リスト -->
+    <section class="view" id="view-list" data-view="list" hidden>
+      <div class="list-toolbar">
+        <label class="check-all"><input type="checkbox" id="selectAll"> すべて選択</label>
+        <span id="selectedInfo" class="muted"></span>
+      </div>
+      <div id="pendingList"></div>
+      <div class="bulk-bar" id="bulkBar" hidden>
+        <button type="button" class="btn primary" id="bulkIcs">.icsで書き出し</button>
+        <button type="button" class="btn" id="bulkDone">登録済みにする</button>
+      </div>
+    </section>
+
+    <!-- 登録済み -->
+    <section class="view" id="view-done" data-view="done" hidden>
+      <div id="doneList"></div>
+    </section>
+
+    <!-- 設定・ヘルプ -->
+    <section class="view" id="view-settings" data-view="settings" hidden>
+      <h2>Outlookへの登録のしかた</h2>
+      <div class="help">
+        <h3>方法1：Outlookで開く（1件ずつ）</h3>
+        <p>予定の「Outlookで開く」を押すと、Outlook on the web の予定作成画面が件名・日時・場所の入った状態で開きます。内容を確認して「保存」を押してください。</p>
+        <h3>方法2：.icsファイルで取り込む（まとめて）</h3>
+        <p><b>デスクトップ版Outlook（Windows）</b></p>
+        <ol>
+          <li>未登録リストで予定を選び「.icsで書き出し」を押す</li>
+          <li>Outlookで「ファイル」→「開く/エクスポート」→「インポート/エクスポート」</li>
+          <li>「iCalendar (.ics) または vCalendar ファイル (.vcs) をインポート」→ 書き出したファイルを選ぶ</li>
+          <li>「インポート」を選ぶ（「新規として開く」を選ぶと別の予定表になります）</li>
+        </ol>
+        <p>※ファイルをダブルクリックすると、1件目しか取り込まれないことがあります。まとめて取り込むときは上の手順で。</p>
+        <p><b>Outlook on the web</b></p>
+        <ol>
+          <li>予定表を開き、左の「予定表を追加」を押す</li>
+          <li>「ファイルからアップロード」→ 書き出したファイルを選ぶ</li>
+          <li>取り込み先に自分の予定表を選んで「インポート」</li>
+        </ol>
+        <p>登録できたら、このアプリで「登録済みにする」を押すと未登録リストから外れます。</p>
+      </div>
+
+      <h2>バックアップ</h2>
+      <p class="muted">予定はこの端末のブラウザの中だけに保存されています。機種変更やブラウザのデータ削除に備えて、ときどき書き出してください。</p>
+      <div class="btn-row">
+        <button type="button" class="btn" id="backupExport">JSONで書き出し</button>
+        <label class="btn file-btn"><input type="file" id="backupImport" accept="application/json,.json">JSONを読み込み</label>
+      </div>
+
+      <h2>データの削除</h2>
+      <div class="btn-row">
+        <button type="button" class="btn danger" id="clearDone">登録済みをすべて削除</button>
+      </div>
+
+      <h2>読み取りのルール</h2>
+      <ul class="muted small">
+        <li>時刻がなければ終日、終了時刻がなければ開始の1時間後</li>
+        <li>午前・午後のない1〜7時は午後とみなします（「3時」→15時）</li>
+        <li>年のない日付が今日より前なら翌年とみなします</li>
+        <li>「金曜」のように曜日だけなら、次に来るその曜日（今日は含みません）</li>
+        <li>「今日」の基準はこの端末の日付（日本時間）です</li>
+      </ul>
+      <p class="muted small" id="storageNote"></p>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="画面の切り替え">
+    <button type="button" data-go="input" aria-current="page"><span class="ico">＋</span>入力</button>
+    <button type="button" data-go="list"><span class="ico">☰</span>未登録<span class="tab-badge" id="tabBadge" hidden></span></button>
+    <button type="button" data-go="done"><span class="ico">✓</span>登録済み</button>
+    <button type="button" data-go="settings"><span class="ico">？</span>ヘルプ</button>
+  </nav>
+
+  <dialog id="editDialog" class="sheet">
+    <form method="dialog" id="editForm">
+      <h2 id="editTitle">予定の編集</h2>
+      <div id="editFields"></div>
+      <div class="btn-row">
+        <button type="submit" class="btn primary" value="save">保存</button>
+        <button type="button" class="btn" id="editDuplicate">複製</button>
+        <button type="button" class="btn danger" id="editDelete">削除</button>
+      </div>
+      <button type="button" class="btn ghost wide" id="editCancel">閉じる</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
